@@ -1,4 +1,4 @@
-name: Build Parastar Hamrah APK
+name: Build Parastar Hamrah Release APK
 
 on:
   workflow_dispatch:
@@ -23,11 +23,27 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - name: ساخت APK آزمایشی
-        run: gradle --no-daemon assembleDebug
-      - name: آماده‌سازی فایل APK
+      - name: بررسی و آماده‌سازی کلید انتشار
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_BASE64" || (echo "KEYSTORE_BASE64 is missing" && exit 1)
+          test -n "$KEYSTORE_PASSWORD" || (echo "KEYSTORE_PASSWORD is missing" && exit 1)
+          test -n "$KEY_ALIAS" || (echo "KEY_ALIAS is missing" && exit 1)
+          test -n "$KEY_PASSWORD" || (echo "KEY_PASSWORD is missing" && exit 1)
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/parastar-hamrah-release.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/parastar-hamrah-release.jks" >> "$GITHUB_ENV"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "KEY_ALIAS=$KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+      - name: ساخت APK نسخه انتشار
+        run: gradle --no-daemon assembleRelease
+      - name: بارگذاری APK امضاشده
         uses: actions/upload-artifact@v4
         with:
-          name: parastar-hamrah-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: parastar-hamrah-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
